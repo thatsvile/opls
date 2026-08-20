@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opls"
+version = "0.1.0"
+description = "Minimal tabbed terminal text editor (Textual)."
+requires-python = ">=3.11"
+dependencies = [
+    "textual>=2.0",
+]
+
+[project.optional-dependencies]
+build = [
+    "pyinstaller>=6.0",
+]
+
+[project.scripts]
+opls = "opls.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
