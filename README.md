@@ -2,8 +2,6 @@
 
 A minimal tabbed terminal text editor built with [Textual](https://textual.textualize.io/). It aims to sit between something as sparse as nano and a full IDE: open files from the shell, browse a directory, edit in tabs, then get out of the way.
 
-opls uses your terminal’s 16-color palette (works well with tools like pywal16 and terminals such as foot). There is no in-app theme picker.
-
 ## Features
 
 - Tabbed editing with dirty markers and clickable close controls on each tab
