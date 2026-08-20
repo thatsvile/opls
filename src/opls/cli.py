@@ -19,7 +19,13 @@ def build_parser() -> argparse.ArgumentParser:
         "paths",
         nargs="*",
         type=Path,
-        help="Files to open (directories set the tree root).",
+        help="Files to open (directories set the browser root).",
+    )
+    parser.add_argument(
+        "-n",
+        "--new",
+        action="store_true",
+        help="Open an untitled empty buffer (default is browser only when no files are given).",
     )
     parser.add_argument(
         "--config",
@@ -69,6 +75,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(str(error), file=sys.stderr)
         return 2
 
-    app = OplsApp(root=root, files=files, config=config)
+    app = OplsApp(
+        root=root,
+        files=files,
+        config=config,
+        open_untitled=args.new,
+    )
     app.run()
     return 0

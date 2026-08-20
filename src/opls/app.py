@@ -146,6 +146,7 @@ class OplsApp(App[None]):
         height: 1fr;
         border: none;
         background: transparent;
+        color: ansi_default;
         scrollbar-size-vertical: 1;
         scrollbar-size-horizontal: 1;
         scrollbar-background: ansi_bright_black;
@@ -159,6 +160,45 @@ class OplsApp(App[None]):
 
     TextArea:focus {
         border: none;
+    }
+
+    /*
+     * Cursor / selection must track the terminal palette (pywal), not fixed
+     * ANSI names that often match foreground. Reverse swaps the cell's real
+     * fg/bg. No cursor-line wash — it competed with the caret.
+     */
+    TextArea .text-area--cursor-line {
+        background: transparent;
+    }
+
+    TextArea .text-area--cursor-gutter {
+        color: ansi_default;
+        background: transparent;
+        text-style: bold;
+    }
+
+    TextArea .text-area--cursor {
+        color: ansi_default;
+        background: transparent;
+        text-style: reverse bold;
+    }
+
+    TextArea:ansi .text-area--cursor {
+        color: ansi_default;
+        background: transparent;
+        text-style: reverse bold;
+    }
+
+    TextArea .text-area--selection {
+        color: ansi_default;
+        background: transparent;
+        text-style: reverse;
+    }
+
+    TextArea:ansi .text-area--selection {
+        color: ansi_default;
+        background: transparent;
+        text-style: reverse;
     }
 
     #status {
@@ -242,11 +282,13 @@ class OplsApp(App[None]):
         root: Path,
         files: list[Path] | None = None,
         config: AppConfig | None = None,
+        open_untitled: bool = False,
     ) -> None:
         super().__init__()
         self.config = config or load_config()
         self.root = root.resolve()
         self.initial_files = list(files or [])
+        self.open_untitled = open_untitled
         self.store = DocumentStore()
         self.zen = False
         self._bindings_installed = False
@@ -285,10 +327,14 @@ class OplsApp(App[None]):
                 self.open_new(path=path)
                 opened = True
 
-        if not opened:
+        if not opened and self.open_untitled:
             self.open_new()
+            opened = True
 
-        self._focus_active_editor()
+        if opened:
+            self._focus_active_editor()
+        else:
+            self._browser().focus()
         self._refresh_status()
 
     def _install_bindings(self) -> None:
@@ -365,6 +411,7 @@ class OplsApp(App[None]):
             show_line_numbers=self.config.editor.show_line_numbers,
             theme="css",
             id=f"editor-{doc.pane_id}",
+            highlight_cursor_line=False,
         )
 
     def _activate(self, pane_id: str) -> None:
@@ -468,7 +515,8 @@ class OplsApp(App[None]):
             remaining = self._tab_bar().pane_ids()
             if not remaining:
                 self._active_pane = None
-                self.open_new()
+                self._browser().focus()
+                self._refresh_status()
             else:
                 next_id = remaining[-1]
                 if self._active_pane == pane_id:
