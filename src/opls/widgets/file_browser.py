@@ -12,6 +12,8 @@ from textual.message import Message
 from textual.widgets import OptionList
 from textual.widgets.option_list import Option
 
+from opls.palette import browser_styles, clear_palette_cache
+
 
 @dataclass(frozen=True)
 class BrowserEntry:
@@ -115,8 +117,10 @@ class FileBrowser(OptionList):
         self.current_path = path.resolve()
         self.show_hidden = show_hidden
         self._entries: list[BrowserEntry] = []
+        self._last_styled_highlight: int | None = None
 
     def on_mount(self) -> None:
+        clear_palette_cache()
         self.refresh_listing()
 
     def _on_mouse_move(self, event: events.MouseMove) -> None:
@@ -158,6 +162,7 @@ class FileBrowser(OptionList):
             options.append(Option(self._prompt(entry), id=f"entry-{index}"))
         self.clear_options()
         self.add_options(options)
+        self._last_styled_highlight = None
         if options:
             self.highlighted = 0
 
@@ -208,14 +213,53 @@ class FileBrowser(OptionList):
             entries.append(BrowserEntry(path=path, is_dir=False))
         return entries
 
-    def _prompt(self, entry: BrowserEntry) -> Text:
-        # No per-glyph colors — they fight the highlight style and hide glyphs
-        # (especially ↑) when the selection color matches the span color.
+    def _prompt(self, entry: BrowserEntry, *, highlighted: bool = False) -> Text:
+        """Build a row label using pywal/ANSI palette colors (never color-emoji)."""
+        styles = browser_styles()
         if entry.is_parent:
-            return Text.assemble(("↑ ", "bold"), ("..", "bold"))
+            label = "↑ .."
+            text = Text(label)
+            if not highlighted:
+                text.stylize(styles["parent"])
+            else:
+                text.stylize("bold")
+            return text
+
         if entry.is_dir:
-            return Text.assemble(("📁 ", "bold"), (entry.path.name, "bold"))
-        return Text.assemble(("📄 ", "dim"), (entry.path.name, ""))
+            label = f"▸ {entry.path.name}"
+            text = Text(label)
+            if not highlighted:
+                text.stylize(styles["directory"])
+            else:
+                text.stylize("bold")
+            return text
+
+        label = f"  {entry.path.name}"
+        text = Text(label)
+        if not highlighted:
+            text.stylize(styles["file"])
+        return text
+
+    def watch_highlighted(self, highlighted: int | None) -> None:
+        self._restyle_highlight_change(highlighted)
+        super().watch_highlighted(highlighted)
+
+    def _restyle_highlight_change(self, highlighted: int | None) -> None:
+        """Only recolor the rows that entered/left the highlight."""
+        previous = self._last_styled_highlight
+        if previous == highlighted:
+            return
+        for index in {previous, highlighted}:
+            if index is None or not (0 <= index < len(self._entries)):
+                continue
+            try:
+                self.replace_option_prompt_at_index(
+                    index,
+                    self._prompt(self._entries[index], highlighted=(index == highlighted)),
+                )
+            except Exception:
+                pass
+        self._last_styled_highlight = highlighted
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
         event.stop()
