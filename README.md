@@ -82,7 +82,7 @@ export EDITOR=opls
 For hacking on the source without packaging a binary:
 
 ```bash
-git clone <your-repo-url> opls
+git clone https://github.com/thatsvile/opls
 cd opls
 python3 -m venv .venv
 source .venv/bin/activate
