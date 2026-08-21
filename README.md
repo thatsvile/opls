@@ -24,7 +24,7 @@ A minimal tabbed terminal text editor built with [Textual](https://textual.textu
 This is the usual path for day-to-day use: build a one-file binary, put it on your PATH, and register an application menu entry that opens opls inside foot.
 
 ```bash
-git clone <your-repo-url> opls
+git clone https://github.com/thatsvile/opls
 cd opls
 
 python3 -m venv .venv
