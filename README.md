@@ -15,12 +15,71 @@ A minimal tabbed terminal text editor built with [Textual](https://textual.textu
 
 ## Requirements
 
-- Python 3.11 or newer
+- Python 3.11 or newer (to build)
 - A terminal that supports common ANSI colors and mouse input (recommended)
+- [foot](https://codeberg.org/dnkl/foot) if you use the provided `.desktop` launcher
 
-Runtime dependency: `textual>=2.0`
+## Install (recommended: binary + desktop entry)
 
-## Install (development / from source)
+This is the usual path for day-to-day use: build a one-file binary, put it on your PATH, and register an application menu entry that opens opls inside foot.
+
+```bash
+git clone <your-repo-url> opls
+cd opls
+
+python3 -m venv .venv
+source .venv/bin/activate
+
+./scripts/build-binary.sh
+./scripts/install-user.sh
+```
+
+What that does:
+
+1. `build-binary.sh` uses the project venv (or `PYTHON` if set), installs the package with the `build` extra (PyInstaller), and writes `dist/opls`.
+2. `install-user.sh` copies that binary to `~/.local/bin/opls`, installs the icon and desktop entry, and rewrites `Exec=` to launch via foot:
+
+```text
+~/.local/bin/opls
+~/.local/share/applications/opls.desktop
+~/.local/share/icons/hicolor/32x32/apps/opls.png
+```
+
+Ensure `~/.local/bin` is on your `PATH`. Then run:
+
+```bash
+opls
+opls README.md
+opls -n
+```
+
+Optional: prefer opls for plain text (and similar types):
+
+```bash
+xdg-mime default opls.desktop text/plain
+xdg-mime default opls.desktop text/markdown
+xdg-mime default opls.desktop text/x-python
+```
+
+Re-run both scripts after pulling changes you want in the installed binary.
+
+You can also install a binary from another path:
+
+```bash
+./scripts/install-user.sh /path/to/opls
+```
+
+### Use as `$EDITOR`
+
+```bash
+export EDITOR=opls
+# or:
+# export EDITOR=$HOME/.local/bin/opls
+```
+
+## Install (development / editable)
+
+For hacking on the source without packaging a binary:
 
 ```bash
 git clone <your-repo-url> opls
@@ -30,33 +89,39 @@ source .venv/bin/activate
 pip install -e .
 ```
 
-Optional build tooling (for the standalone binary):
+Run from the venv:
+
+```bash
+opls
+python -m opls path/to/file
+```
+
+Build tooling only (also pulled automatically by `build-binary.sh`):
 
 ```bash
 pip install -e ".[build]"
 ```
 
-Run:
+## Build a standalone binary
 
 ```bash
-opls
-opls README.md
-opls . notes.txt another.py
+python3 -m venv .venv
+source .venv/bin/activate
+./scripts/build-binary.sh
 ```
 
-You can also run the package module:
+Output:
 
-```bash
-python -m opls path/to/file
+```text
+dist/opls
 ```
 
-### Use as `$EDITOR`
+Notes:
 
-```bash
-export EDITOR=opls
-# or the absolute path to a built binary:
-# export EDITOR=/path/to/dist/opls
-```
+- Prefer a virtualenv. On many systems, installing into the system Python is blocked (PEP 668).
+- `build-binary.sh` prefers `.venv/bin/python` when present; override with `PYTHON=/path/to/python ./scripts/build-binary.sh`.
+- The finished binary under `dist/` does not need a virtualenv to run.
+- For menu integration and `~/.local/bin`, use `./scripts/install-user.sh` after building.
 
 ## Command line
 
@@ -67,6 +132,7 @@ opls [options] [paths ...]
 | Argument / option | Description |
 | ----------------- | ----------- |
 | `paths` | Files to open as tabs. Directory arguments set the file browser root. |
+| `-n`, `--new` | Open an untitled empty buffer. Without this, launching with no files shows the browser only. |
 | `--config PATH` | Use a specific config file instead of the default. |
 | `--version` | Print version and exit. |
 | `-h`, `--help` | Show help. |
@@ -74,7 +140,8 @@ opls [options] [paths ...]
 Examples:
 
 ```bash
-opls                         # browser at cwd, empty untitled buffer
+opls                         # browser at cwd, no tabs
+opls -n                      # untitled empty buffer
 opls main.py                 # open a file (browser rooted at its parent)
 opls ~/projects              # browser rooted at that directory
 opls . a.txt b.txt           # root at cwd, open two files
@@ -163,50 +230,28 @@ The left pane lists **one directory at a time** (not a nested expandable tree).
 
 ## Colors and theming
 
-opls is intended to inherit your terminal palette. It enables ANSI color mode and styles chrome (footer hotkeys, scrollbars, selection) with ANSI color names rather than a built-in theme gallery.
-
-For best results, set your terminal colors the way you normally do (for example pywal16 writing into foot). Restart or reload the terminal colors if the UI looks wrong after a wallpaper/color change.
-
-## Build a standalone binary
-
-A PyInstaller one-file build is provided.
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-./scripts/build-binary.sh
-```
-
-Output:
-
-```text
-dist/opls
-```
-
-The script installs the project with the `build` extra (including PyInstaller) into the active environment, then runs `opls.spec`.
-
-Notes:
-
-- A virtualenv is recommended for building. On many systems, installing into the system Python is blocked.
-- The finished binary under `dist/` does not require a virtualenv to run.
-- Rebuild after pulling changes if you distribute the binary.
-
-Copy or symlink `dist/opls` somewhere on your `PATH` if you want a global command without installing the package editable.
+opls follows your terminal / pywal palette rather than shipping a theme picker. Browser accents read `~/.cache/wal/colors.json` when present; UI chrome uses ANSI colors so foot (and similar) pick up palette changes.
 
 ## Project layout
 
 ```text
 opls/
-  pyproject.toml          # package metadata and dependencies
-  opls.spec               # PyInstaller spec
-  scripts/build-binary.sh # one-file binary build
+  pyproject.toml             # package metadata and dependencies
+  opls.spec                  # PyInstaller spec
+  extras/
+    icon.png                 # application icon
+    opls.desktop             # desktop entry template (foot -e opls)
+  scripts/
+    build-binary.sh          # one-file binary -> dist/opls
+    install-user.sh          # install binary + desktop + icon for the user
   src/opls/
-    app.py                # Textual application
-    cli.py                # argument parsing / entry
-    config.py             # XDG config load/create
-    documents.py          # open buffers
-    widgets/              # file browser, tab bar
-  tests/                  # unit tests
+    app.py                   # Textual application
+    cli.py                   # argument parsing / entry
+    config.py                # XDG config load/create
+    documents.py             # open buffers
+    palette.py               # pywal / ANSI colors for the browser
+    widgets/                 # file browser, tab bar
+  tests/                     # unit tests
 ```
 
 ## Development
